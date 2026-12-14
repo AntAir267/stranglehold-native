@@ -73,6 +73,7 @@ XBoxConfig, XBoxConfigAlt1-3, XBoxConfigX06, XBoxConfig_GamersDay07 beside PCCon
 [verified: tools/upkdecomp.py (LZO1X blocks through the system liblzo2), names in the decompressed
 package]. So pad parity = select ControllerConfigs.* while a pad is in use; still to check that
 the PC copies of those objects equal the 360's (360 packages are XMem LZX-compressed; the system libmspack does not export its LZX decoder, so that needs our own decoder; open, not urgent: PC cooked Sep 2007 from the same code, 360 May-Jul 2007 [verified: the ini timestamp lists]).
+(2026-12-14: no copy of the 360 version is left; see Progress 2026-11-23.)
 The Xbox 360 version (Ant's copy) is the reference to check parity against:
 its Coalesced ini and MwyInput packages, and its executable through REA for any console-only
 code the PC build left out.
@@ -606,10 +607,13 @@ export entry changed (as tools/upkpatch.py does).
     with a catch that runs in the menus; needs a rebuild with the hook, now on the build PC.
 - 2026-11-23: the game folder (13 GB) is on two other PCs (Ant's OK): builds and routine checks
   go there, this laptop only for final checks. The Xbox 360 copy (6.7 GB, reading/compare only)
-  was moved to the Trash at Ant's request. 2026-12-14: the unpacked copies elsewhere go too;
-  the original 360 disc image stays in Ant's archive, flagged for deletion (Ant). It is the only
-  source left for the open check of the PC's ControllerConfigs against the 360's (section 4), so
-  do that check before the image goes, or drop it.
+  was moved to the Trash at Ant's request. 2026-12-14: the last unpacked copy (the Deck's) was
+  trashed and its Trash emptied. No 360 disc image, xex or archive of it exists on any of Ant's
+  machines or in his archive (the file-cleanup chat's search; one PC unreachable, never sent a
+  copy). So the 360 is gone: the open check of the PC's ControllerConfigs against the 360's and
+  reading its executable for console-only code (section 4) can't run unless Ant rips the disc
+  again. What section 4 records from it stays [verified] as checked at the time (work/ dumps,
+  work/woo_builds.py results).
 - 2026-11-24: ANTISTATIC v0.2.50, the caught-exception check and the build PC.
   - Exception test (SHOLD_TEST_THROW=1 SHOLD_TEST_THROW_TYPE=wstr; HOOKS try_throw on 0x7180a0 hands
     to the toolkit's eh_test_throw only when called from 0x718efd, inside 0x718e90's C++ try, states
