@@ -606,7 +606,10 @@ export entry changed (as tools/upkpatch.py does).
     with a catch that runs in the menus; needs a rebuild with the hook, now on the build PC.
 - 2026-11-23: the game folder (13 GB) is on two other PCs (Ant's OK): builds and routine checks
   go there, this laptop only for final checks. The Xbox 360 copy (6.7 GB, reading/compare only)
-  was moved to the Trash at Ant's request.
+  was moved to the Trash at Ant's request. 2026-12-14: the unpacked copies elsewhere go too;
+  the original 360 disc image stays in Ant's archive, flagged for deletion (Ant). It is the only
+  source left for the open check of the PC's ControllerConfigs against the 360's (section 4), so
+  do that check before the image goes, or drop it.
 - 2026-11-24: ANTISTATIC v0.2.50, the caught-exception check and the build PC.
   - Exception test (SHOLD_TEST_THROW=1 SHOLD_TEST_THROW_TYPE=wstr; HOOKS try_throw on 0x7180a0 hands
     to the toolkit's eh_test_throw only when called from 0x718efd, inside 0x718e90's C++ try, states
