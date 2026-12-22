@@ -685,7 +685,16 @@ export entry changed (as tools/upkpatch.py does).
     ~/.cache/dxvk/<hash>.dxvk.bin and damaged it; the next start took over 11 GB in about 7 s, right
     after "Found cache file" [verified: the kernel's out-of-memory record; the same program starts
     normally on an empty cache]. DXVK 3.1.1 doesn't lock the file on Linux. Every test script now
-    sets DXVK_SHADER_CACHE_PATH to a folder of its own; never run two copies on one cache. Next:
-    AntiStatic v0.2.68's DXVK patch `shader-cache` (add it to DXVK_PATCHES, rebuild DXVK).
+    sets DXVK_SHADER_CACHE_PATH to a folder of its own; never run two copies on one cache. Fixed by
+    v0.2.68's DXVK patch, below.
   - Not checked here: v0.2.58's mouse fix at the right and bottom edges (needs a real mouse; test
     runs take none) and the new `screen` option (which screen full screen goes to).
+- 2026-12-22: ANTISTATIC v0.2.68 and DXVK rebuilt with `shader-cache` (DXVK_PATCHES: soft-shadows,
+  live-options, shader-cache). Generated C unchanged. [verified, on NVIDIA with the validation layers
+  and on AMD:] tests/baseline.sh, tests/throw_check.sh, smoke ok and forced freeze FAIL (NVIDIA), and
+  tests/shader_cache.sh: a second copy logs "Shader cache is in use by another process, disabling
+  cache", the next start finds the cache whole, and (AMD) the cache damaged on 2026-12-21 is thrown away
+  and made again. Start-up is as fast as v0.2.67's (side by side, empty caches, 40 s: 730 and 727
+  frames against 723 and 723). The routes run 10 s longer: an empty cache on a busy PC loads slower.
+  The launcher's sandbox hid ~/.cache, so shaders were rebuilt at every start from it; it now sets
+  XDG_CACHE_HOME inside the game's data folder [verified: two starts, the second found 2,848 shaders].

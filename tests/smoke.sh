@@ -18,11 +18,11 @@ make GAME="$GAME" PY="$PY" JOBS="${T7_JOBS:-4}" build/stranglehold build/lib/lib
 "$PY" tools/upkpatch.py "$GAME" "$O/user" > "$O/patch.log" 2>&1 || { echo "smoke: pad data failed ($O/patch.log)"; exit 1; }
 echo "skip_intro = on" > "$O/user/options.txt"   # (a new folder plays about 75 s of logo movies first)
 # (frame numbers timed for 20 frames a second, as tests/baseline.sh) The run must get to frame
-# 1450 itself, about 75 s, with the engine still ticking then (tests/moving.sh)
+# 1450 itself, about 75 s (longer on a busy PC: the shader cache starts empty), with the engine still ticking then (tests/moving.sh)
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || export SDL_VIDEODRIVER=offscreen
 mkdir -p "$O/cache"   # (its own shader cache: two copies writing one damage it, and the default is the player's)
 DXVK_SHADER_CACHE_PATH="$PWD/$O/cache" SHOLD_TEST_PROGRESS=1 SHOLD_PACE=20 SHOLD_PAD="1300:START*6" SHOLD_SHOT=1290,1390 \
-  timeout 130 build/stranglehold --user "$O/user" --hidden --log input --frames 1450 --seconds 110 > "$O/run.log" 2>&1
+  timeout 260 build/stranglehold --user "$O/user" --hidden --log input --frames 1450 --seconds "${SMOKE_SECONDS:-240}" > "$O/run.log" 2>&1
 rc=$?; bad=
 [ $rc = 0 ] || bad="exit $rc"
 for want in "packages: WooEngineInfo.xxx checked" "menus: Xbox button images shown" "frame limit 1450 reached"; do

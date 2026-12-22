@@ -2,7 +2,7 @@ Third-party sources fetched and built here (not committed):
 - antistatic/ : the AntiStatic toolkit (Unlicense), github.com/AntAir267/AntiStatic-Recomp-Toolkit,
   a git submodule pinned to a release tag (committed as the submodule link only).
 - dxvk/ : DXVK 3.1.1's source (zlib licence), github.com/doitsujin/dxvk; `make dxvk` builds it
-  natively with SDL3 (only d3d9, no patches) with antistatic/tools/d3d9/build_dxvk.sh and installs
+  natively with SDL3 (only d3d9; the toolkit's patches soft-shadows, live-options and shader-cache) with antistatic/tools/d3d9/build_dxvk.sh and installs
   it into dxvk-native/.
 - SDL3-3.4.18/ : SDL3 (zlib licence), github.com/libsdl-org/SDL, built as a shared library and
   installed into sdl3/.

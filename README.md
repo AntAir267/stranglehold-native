@@ -43,7 +43,8 @@ compiling, and:
 - SDL3 3.4.18, built as a shared library into `third_party/sdl3/`.
 - DXVK 3.1.1's source in `third_party/dxvk/` (`git clone --recursive --branch v3.1.1
   https://github.com/doitsujin/dxvk third_party/dxvk`); `make dxvk` builds it natively with SDL3
-  through the toolkit's script into `third_party/dxvk-native/`, with no patches.
+  through the toolkit's script into `third_party/dxvk-native/`, with three of the toolkit's patches
+  (soft-shadows, live-options, shader-cache).
   See [third_party/README.md](third_party/README.md).
 - The game: unpack the GOG installer (for example with innoextract) so that `Binaries/` and
   `StrangleholdGame/` are in `~/.local/share/stranglehold-native/game`, or pass `GAME=<folder>`.

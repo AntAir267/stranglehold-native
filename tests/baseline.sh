@@ -14,24 +14,25 @@ cd "$(dirname "$0")/.."
 out=$1; bin=${2:-build/stranglehold}
 mkdir -p "$out"
 mkdir -p "$out.users"
+# (10 s more than the scripts need: an empty shader cache on a busy PC loads up to 6 s slower)
 # each run has its own shader cache: these run side by side, and two copies writing one cache damage it
 # (the next start then takes all the memory); the default place is also the player's own
 fresh() { mkdir -p "$out.users/cache_$1"; export DXVK_SHADER_CACHE_PATH="$PWD/$out.users/cache_$1"; rsync -a "work/base_$2_user/" "$out.users/user_$1/"; }
 # R1 menus with the pad: main menu, Settings footer, 360 Control Config, Video Options footer
 ( fresh menu menu
 SHOLD_PAD="1300:START*6,1400:DOWN*4,1440:DOWN*4,1480:DOWN*4,1520:DOWN*4,1560:DOWN*4,1600:DOWN*4,1640:A*6,1760:A*6,1940:B*6,2060:DOWN*4,2100:DOWN*4,2140:A*6" \
-SHOLD_SHOT=1390,1740,1890,2260 timeout 200 "$bin" --user "$out.users/user_menu" --hidden --seconds 135 --log input > "$out/r1_menu.log" 2>&1
+SHOLD_SHOT=1390,1740,1890,2260 timeout 200 "$bin" --user "$out.users/user_menu" --hidden --seconds 145 --log input > "$out/r1_menu.log" 2>&1
 echo "r1 exit $?" ) &
 # R2 menus with the keyboard: the PC Control Config (key remapping) screen
 ( fresh keys menu
 SHOLD_KEYS="1300:Enter,1400:Down,1440:Down,1480:Down,1520:Down,1560:Down,1600:Down,1640:Enter,1760:Enter" \
-SHOLD_SHOT=1740,1890 timeout 160 "$bin" --user "$out.users/user_keys" --hidden --seconds 105 > "$out/r2_keys.log" 2>&1
+SHOLD_SHOT=1740,1890 timeout 180 "$bin" --user "$out.users/user_keys" --hidden --seconds 115 > "$out/r2_keys.log" 2>&1
 echo "r2 exit $?" ) &
 # R3 into the first level with the pad: tutorial prompt, play, fire (rumble), sound, frame times
 ( fresh play play
 SHOLD_PAD="500:START*6,560:A*6,1100:A*6,1200:LY=-32767*150,1420:RX=24000*50,1500:RT=32767*80" \
 SHOLD_SHOT=1000,1400,1560 SHOLD_FRAME_TIMES=1 SHOLD_SOUND_WAV="$PWD/$out/r3.wav" \
-timeout 160 "$bin" --user "$out.users/user_play" --hidden --seconds 100 --log input > "$out/r3_play.log" 2>&1
+timeout 180 "$bin" --user "$out.users/user_play" --hidden --seconds 110 --log input > "$out/r3_play.log" 2>&1
 echo "r3 exit $?" ) &
 wait   # (the three routes are independent: side by side)
 python3 - "$out" <<'PY'
