@@ -5,3 +5,6 @@ path ~/.local/share/stranglehold-native/game
 path ~/DevWork/stranglehold-native/third_party/sdl3/lib/libSDL3.so.0
 path ~/DevWork/stranglehold-native/third_party/dxvk-native/lib/x86_64-linux-gnu/libdxvk_d3d9.so.0
 cmd python3
+# the toolkit's release check (t7 cross-check) builds this against a release and runs the smoke test
+toolkit AntiStatic-Recomp-Toolkit third_party/antistatic
+smoke tests/smoke.sh   # build, then off-screen to the main menu with a scripted pad (80 s)

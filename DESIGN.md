@@ -639,22 +639,53 @@ export entry changed (as tools/upkpatch.py does).
     alike, shots the same screens. Third-party libraries there: third_party/sdl3 and dxvk-native
     copied from here; Python: etm-native's venv (Capstone 5.0.7).
   - Check tiers: per change, the touched route of work/baseline.sh on the farm (offscreen, the build
-    PC or another); before an install or toolkit move, all of work/baseline.sh plus the translation
+    PC or another); before an install or toolkit move, all of tests/baseline.sh plus the translation
     compare; the exception route after a toolkit move.
-- 2026-12-21: CODE REVIEW BEFORE THE NEXT TOOLKIT MOVE (v0.2.50 -> v0.2.66, once it is released).
+- 2026-12-21: CODE REVIEW AND THE MOVE TO ANTISTATIC v0.2.67 (from v0.2.50).
   - Cut decompiles: the Ghidra extraction (work/ghidra/full) loses code after calls it wrongly takes
     as never returning (0x403a20, 0x70a610, 0xc70ac0; lists work/ghidra/cut-*.tsv, 8,179 functions).
     The build isn't affected (the translator reads machine code). Of the hooks, 0x6a7240, 0x6f85c0
     and 0x7180a0 are on the list, but no claim here, in game.c or in builds/gog.py rests on a native
     decompile: each cites disassembly, a backtrace or a run [verified: every citation of a listed
-    address read; the extraction is also newer than the notes]. Don't use that text for a listed
-    function until it is redone.
+    address read; the extraction is also newer than the notes]. Redone
+    2026-12-21: work/ghidra/full is the good copy (4,195 functions gained code; the list is
+    work/ghidra/changed-functions-2026-12-21.tsv), full-cut the old one. The .gpr project itself
+    still shows the cuts.
   - The November fixes shared between PC ports that named this one (8-bit div, flags into the next
     function, popfd's AC bit, pointers in relocated DLLs, thread stacks in the memory hash, movsd
     xmm) are all in the pinned toolkit [verified: its translator/runtime read].
-  - The move needs a regenerate. v0.2.63's catch in a __EH_prolog3 function applies here [verified:
-    scan of the prologues and their FuncInfo]: 0x9c4354 in the program, 0x610607d2 in DFEngine,
-    0x78157eda in MSVCR80 and about 160 functions in MSVCP80 (streams and strings), where a caught
-    throw would stop the game until then. The AMD memcpy tail isn't in any module [verified: byte
-    scan]. Then compare function counts per module, the "X.dll started" lines, start and quit, the
-    mouse at the right and bottom edges, the throw route, and all of work/baseline.sh.
+  - The move needs a regenerate, and a toolkit fix found on the way (v0.2.67). A function compiled
+    with a security cookie registers a stub that checks the cookie before `mov eax, FuncInfo`; the
+    toolkit kept a catch's place to go on under the address of that `mov`, so it never matched. In
+    136 functions here (135 in MSVCP80: streams and strings; 0x9c4354 in the program) a caught C++
+    throw would have stopped the game. v0.2.63's fix reached none of them [verified: v0.2.50 and
+    v0.2.66 translate all 73,697 functions the same but for `noinline` on 107]. Most other catching
+    functions only clean up and rethrow, and need no such place (an earlier count here of about 160
+    was wrong).
+  - DFEngine carries its own copy of the C runtime, so its __CxxFrameHandler3 (0x61059746) isn't an
+    import: builds/gog.py names it (CXX_FRAME_HANDLERS) and 4 of its functions gain theirs.
+  - Proof (SHOLD_TEST_THROW=1 SHOLD_TEST_IO_THROW=1, game.c test_io_throw): a throw inside MSVCP80's
+    own `ostream << int` is caught, sets badbit and the game runs on; with only that function as
+    v0.2.66 translated it, "FATAL: nonlocal jump ... which no live function holds" [verified: both
+    runs, same build otherwise]. Whether the game ever throws there in play is not known.
+  - The smoke test (tests/smoke.sh) and the routes fail when the game hangs. Frame counts can't show
+    it: during a movie the render thread goes on presenting while the game thread is stuck [verified:
+    a run frozen in the logo movies still reached frame 1450; one frozen at the title stopped]. So
+    tests/moving.sh wants engine ticks in the last 150 frames (SHOLD_TEST_PROGRESS=1), and the smoke
+    two different pictures. SHOLD_TEST_FREEZE=N stops the engine to prove it.
+  - The AMD memcpy tail isn't in any module [verified: byte scan].
+  - Checks on the build that is installed [verified: farm runs, 2026-12-21]: generated C the same as
+    the pre-release toolkit's (310 files), and the same program before the tests' progress line was
+    added; tests/baseline.sh's three routes and
+    tests/throw_check.sh (both now in tests/, with this check of the engine's ticks) on NVIDIA with
+    the validation layers and on AMD; menu shots within 0-2.8/255 of ref, level shots the same scenes;
+    smoke ok, forced freeze FAIL. The bright outline on people in some level shots pulses, and is in
+    v0.2.2 and v0.2.16 shots too. Exit Game, Yes: "engine: exit requested", exit 0.
+  - Shader cache accident: three copies run side by side on one PC wrote the player's own
+    ~/.cache/dxvk/<hash>.dxvk.bin and damaged it; the next start took over 11 GB in about 7 s, right
+    after "Found cache file" [verified: the kernel's out-of-memory record; the same program starts
+    normally on an empty cache]. DXVK 3.1.1 doesn't lock the file on Linux. Every test script now
+    sets DXVK_SHADER_CACHE_PATH to a folder of its own; never run two copies on one cache. Next:
+    AntiStatic v0.2.68's DXVK patch `shader-cache` (add it to DXVK_PATCHES, rebuild DXVK).
+  - Not checked here: v0.2.58's mouse fix at the right and bottom edges (needs a real mouse; test
+    runs take none) and the new `screen` option (which screen full screen goes to).

@@ -24,6 +24,12 @@ MODULES = [
     ('DFEngine.dll', 'Binaries/DFEngine.dll', 'b88e12a3fa79f102f7bef1bea7e3fb0cadc0db5f26ab4be19b9dd8013ed47344'),
 ]
 
+# DFEngine's own copy of __CxxFrameHandler3 (a static C runtime, so not found as an import): its
+# 75 FuncInfos are read through it, and the 4 functions there that catch an error and go on get
+# their place to go on at [verified: the stubs' `mov eax, FuncInfo; jmp`, e.g. 0x61073a0f; its body
+# takes eax and passes 8 arguments on, as MSVCR80's does]
+CXX_FRAME_HANDLERS = [0x61059746]
+
 # Functions discovery turned away. 0xb89650: a virtual method (vtable pointers at 0xd5f638 and
 # three more, all relocated) with an SEH prologue, rejected as "inside the code of another
 # function" (the preceding function's bounded-by-scan jump table runs into it) [verified: the
@@ -96,6 +102,9 @@ HOOKS = {
     # state 0]: with SHOLD_TEST_THROW the call from there throws, to check a real UE3 catch goes on
     # (game.c try_throw)
     0x7180a0: 'try_throw',
+    # (tests) MSVCP80's num_put::put(long), called inside `ostream << int`'s try (0x7c4421f3)
+    # [verified: disassembly]: game.c test_io_throw throws from it, to check a catch there goes on
+    0x7c4283b3: 'io_put',
     0x9b6990: 'var_get',
     0x9b6a40: 'var_set',
 }

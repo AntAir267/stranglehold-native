@@ -1,4 +1,5 @@
 /* Stranglehold's own hooks and per-frame work. Empty to start: filled as the port needs it. */
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -438,9 +439,46 @@ static int hook_var_set_fn(CPU *c)
 /* (tests) SHOLD_TEST_THROW=1 [SHOLD_TEST_THROW_TYPE=wstr]: 0x7180a0's call from inside 0x718e90's
    try (return address 0x718efd) throws once, through the toolkit's eh_test_throw, so the catch
    0x718fd0 (catch const TCHAR*: Unreal's appThrowf text) is checked to go on */
+/* (tests) SHOLD_TEST_IO_THROW=1 with SHOLD_TEST_THROW=1: MSVCP80's own `ostream << int` with a throw
+   inside its try (the put it calls, 0x7c4283b3, hook io_put). Its catch (...) sets the stream's
+   badbit and goes on: a function with a security cookie and __EH_prolog3, as 135 of MSVCP80's are
+   [verified: disassembly of 0x7c442164, its FuncInfo 0x7c45b34c]. The first << is the control. */
+static int io_throw_armed;
+static int hook_io_put_fn(CPU *c)
+{
+    if (!io_throw_armed)
+        return 0;
+    io_throw_armed = 0;
+    return eh_test_throw(c);
+}
+static void test_io_throw(CPU *c)
+{
+    uint32_t s = galloc(256), state[2];
+    c->ecx = s;
+    guest_call(c, 0x7c438af3u, 2, 2u, 1u);       /* basic_ostringstream(ios_base::out), with its virtual base */
+    for (int k = 0; k < 2; k++) {
+        io_throw_armed = k;
+        c->ecx = s;
+        guest_call(c, 0x7c442164u, 1, 42u);      /* s << 42 */
+        state[k] = R32(s + R32(R32(s) + 4) + 8); /* ios_base's state: the vbtable, then +8 */
+    }
+    c->ecx = s;
+    guest_call(c, 0x7c42d9e7u, 0);               /* its destructor */
+    LOG(LOG_ALWAYS, "test io throw: stream state %u without a throw, %u after one caught in MSVCP80: %s",
+        state[0], state[1], state[0] == 0 && state[1] == 4 ? "ok" : "WRONG");
+}
+
 static int hook_try_throw_fn(CPU *c)
 {
     static int done;
+    if (port_getenv("TEST_IO_THROW")) {
+        if (!done++) {
+            uint32_t ecx = c->ecx;
+            test_io_throw(c);
+            c->ecx = ecx;
+        }
+        return 0;
+    }
     if (done || R32(c->esp) != 0x718efdu || !port_getenv("TEST_THROW"))
         return 0;
     done = 1;
@@ -490,6 +528,7 @@ void game_init(void)
     hook_screen_var = hook_screen_var_fn;
     hook_var_get = hook_var_get_fn;
     hook_try_throw = hook_try_throw_fn;
+    hook_io_put = hook_io_put_fn;
     hook_var_set = hook_var_set_fn;
     hook_widescreen_flag = hook_widescreen_flag_fn;
     hook_localize = hook_localize_fn;
@@ -859,6 +898,25 @@ static void package_hashes(void)
     }
 }
 
+/* (tests) SHOLD_TEST_FREEZE=N: from frame N the engine stops ticking while the window still answers,
+   as a hung game can: the smoke test and the routes must fail then. During a movie the render
+   thread goes on presenting, so frames keep counting [verified: a run frozen in the logo movies
+   reached its frame limit; one frozen at the title stopped presenting] */
+static int test_frozen(void)
+{
+    static long at = -1;
+    static int said;
+    if (at < 0) {
+        const char *e = port_getenv("TEST_FREEZE");
+        at = e ? atol(e) : 0;
+    }
+    if (at <= 0 || frame_count < (unsigned long)at)
+        return 0;
+    if (!said++)
+        LOG(LOG_ALWAYS, "test freeze: no more engine ticks from frame %lu", frame_count);
+    return 1;
+}
+
 API_CDECL(WXMSW262U, _wxEntry__YAHPAUHINSTANCE____0PADH_Z)
 {
     package_hashes();
@@ -871,7 +929,10 @@ API_CDECL(WXMSW262U, _wxEntry__YAHPAUHINSTANCE____0PADH_Z)
         while (!R32(REQUESTING_EXIT)) {
             if (pump_window_messages(c))        /* (as wx's loop: messages, then the idle tick) */
                 W32(REQUESTING_EXIT, 1);
-            else {
+            else if (test_frozen()) {
+                usleep(10000);
+                frame_presented_idle();     /* (the --seconds limit still ends the run) */
+            } else {
                 pad_tick(c);
                 prompts_tick(c);
                 images_tick();
@@ -886,8 +947,12 @@ API_CDECL(WXMSW262U, _wxEntry__YAHPAUHINSTANCE____0PADH_Z)
                 static unsigned long ticks;
                 engine_call(c, 0x4054e0u);
                 find_objects(ticks);
-                if (++ticks % 200 == 0)
-                    LOG(LOG_WIN, "engine: %lu ticks, %lu frames", ticks, frame_count);
+                /* (SHOLD_TEST_PROGRESS=1: always, for tests/moving.sh) */
+                static int progress = -1;
+                if (progress < 0)
+                    progress = port_getenv("TEST_PROGRESS") != NULL;
+                if (++ticks % (progress ? 50 : 200) == 0)
+                    LOG(progress ? LOG_ALWAYS : LOG_WIN, "engine: %lu ticks, %lu frames", ticks, frame_count);
             }
         }
         prompts_restore();
