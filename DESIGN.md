@@ -641,3 +641,20 @@ export entry changed (as tools/upkpatch.py does).
   - Check tiers: per change, the touched route of work/baseline.sh on the farm (offscreen, the build
     PC or another); before an install or toolkit move, all of work/baseline.sh plus the translation
     compare; the exception route after a toolkit move.
+- 2026-12-21: CODE REVIEW BEFORE THE NEXT TOOLKIT MOVE (v0.2.50 -> v0.2.66, once it is released).
+  - Cut decompiles: the Ghidra extraction (work/ghidra/full) loses code after calls it wrongly takes
+    as never returning (0x403a20, 0x70a610, 0xc70ac0; lists work/ghidra/cut-*.tsv, 8,179 functions).
+    The build isn't affected (the translator reads machine code). Of the hooks, 0x6a7240, 0x6f85c0
+    and 0x7180a0 are on the list, but no claim here, in game.c or in builds/gog.py rests on a native
+    decompile: each cites disassembly, a backtrace or a run [verified: every citation of a listed
+    address read; the extraction is also newer than the notes]. Don't use that text for a listed
+    function until it is redone.
+  - The November fixes shared between PC ports that named this one (8-bit div, flags into the next
+    function, popfd's AC bit, pointers in relocated DLLs, thread stacks in the memory hash, movsd
+    xmm) are all in the pinned toolkit [verified: its translator/runtime read].
+  - The move needs a regenerate. v0.2.63's catch in a __EH_prolog3 function applies here [verified:
+    scan of the prologues and their FuncInfo]: 0x9c4354 in the program, 0x610607d2 in DFEngine,
+    0x78157eda in MSVCR80 and about 160 functions in MSVCP80 (streams and strings), where a caught
+    throw would stop the game until then. The AMD memcpy tail isn't in any module [verified: byte
+    scan]. Then compare function counts per module, the "X.dll started" lines, start and quit, the
+    mouse at the right and bottom edges, the throw route, and all of work/baseline.sh.
