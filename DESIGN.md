@@ -698,3 +698,10 @@ export entry changed (as tools/upkpatch.py does).
   frames against 723 and 723). The routes run 10 s longer: an empty cache on a busy PC loads slower.
   The launcher's sandbox hid ~/.cache, so shaders were rebuilt at every start from it; it now sets
   XDG_CACHE_HOME inside the game's data folder [verified: two starts, the second found 2,848 shaders].
+- 2026-12-23: ANTISTATIC v0.2.70, a rebuild only (generated C unchanged). After the game catches a C++
+  exception, the handlers outside that catch are no longer lost; before, a later exception could go
+  round for ever with nothing in the log. 121 functions of the game have try blocks, 5 of them in
+  DFEngine.dll. Never seen in play here, and the hang itself wasn't reproduced in this game: the
+  toolkit's own stub game tests it. [verified, one program file on both cards, NVIDIA with the
+  validation layers and AMD:] tests/baseline.sh and tests/throw_check.sh; on NVIDIA also the throw
+  caught in MSVCP80, smoke ok and forced freeze FAIL; on AMD also tests/shader_cache.sh.
