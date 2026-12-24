@@ -1,14 +1,14 @@
 # Stranglehold native: design notes
 
 A native Linux port of John Woo Presents Stranglehold (Midway, PC 2007) by static
-recompilation, the method of larush-native and 1nsane-native (whose translator and Windows
+recompilation, the method of two of our earlier ports (whose translator and Windows
 stand-in this started from, copied 2026-10-26). Personal use first; built as "bring your own
 game": the repository holds only our tools and runtime, and each user's own files are
 translated and compiled on their machine.
 
 ## Decisions
 
-### 1. Goal (Ant, 2026-10-26)
+### 1. Goal (the maintainer, 2026-10-26)
 Run on Linux with Vulkan, with native controller support at parity with the Xbox 360
 version's controls.
 
@@ -40,7 +40,7 @@ binkw32.dll (0x18000000). Not translated: d3dx9_28 (its preferred base 0x400000 
 exe, and it brings msvcrt.dll; the runtime answers the three imports), DFEngine (stood in for),
 GOG's dinput8.dll.
 
-### 4. Controllers (Ant: parity with the Xbox controls)
+### 4. Controllers (the maintainer: parity with the Xbox controls)
 The PC data still carries the console's control scheme [verified: strings in the cooked
 packages]: ui_common/ui_ingame/ui_shell hold 360_ControlConfig, the Xbox button icons
 (Generic_Elements-Xbox_RT, _LB, _Start, _Back ...), D-pad Tequila Bomb art; Startup_eng holds
@@ -59,7 +59,7 @@ key FName (2 dwords), delta, delta time) [guess: names from UE3 of the time]; +0
 InputKey. Nothing in the exe reads the XboxTypeS FNames by address, so a pad's keys would be
 sent the same way from the runtime. Open: which controller id the local player's PlayerInput
 answers to (mouse uses -1).
-Xbox 360 disc (Ant's ISO, unpacked 2026-10-26 with extract-xiso to
+Xbox 360 disc (the maintainer's ISO, unpacked 2026-10-26 to
 ~/.local/share/stranglehold-native/xbox360: default.xex, CookedXenon/ in level folders, Config/Xenon,
 Localization/Xenon) [verified]. tools/coalesced.py unpacks a Coalesced file (count = strings, a name
 and a text per file; lengths little- or big-endian). The final input ini differs where it matters
@@ -74,14 +74,14 @@ XBoxConfig, XBoxConfigAlt1-3, XBoxConfigX06, XBoxConfig_GamersDay07 beside PCCon
 package]. So pad parity = select ControllerConfigs.* while a pad is in use; still to check that
 the PC copies of those objects equal the 360's (360 packages are XMem LZX-compressed; the system libmspack does not export its LZX decoder, so that needs our own decoder; open, not urgent: PC cooked Sep 2007 from the same code, 360 May-Jul 2007 [verified: the ini timestamp lists]).
 (2026-12-14: no copy of the 360 version is left; see Progress 2026-11-23.)
-The Xbox 360 version (Ant's copy) is the reference to check parity against:
+The Xbox 360 version (the maintainer's copy) is the reference to check parity against:
 its Coalesced ini and MwyInput packages, and its executable through REA for any console-only
 code the PC build left out.
 
 ### 5. Graphics
-Direct3D 9 through DXVK 3.1.1 native (SDL3 window system), as larush-native: the program's COM
+Direct3D 9 through DXVK 3.1.1 native (SDL3 window system), as in an earlier port: the program's COM
 objects are ours, calling DXVK's by vtable index. third_party/dxvk-native and third_party/sdl3
-were copied from larush-native's builds.
+were copied from an earlier port's builds.
 
 ### 6. The engine's main loop (runtime/game.c)
 The shipped game drops its command-line switches before WinMain checks -nowxwindows (ParseParam
@@ -91,7 +91,7 @@ starts wxWidgets. The runtime's wxEntry instead runs the -nowxwindows branch: GE
 disassembly of 0x401ae2-0x401b93]. SetUnrealCallbacks is a no-op. Imported wx variables
 (wxDefaultSize, wxAppConsole::ms_appInitFn) get blocks of program memory (main.c).
 
-### 7. Reading tools (Ant, 2026-10-26: UE Viewer and an UnrealScript decompiler)
+### 7. Reading tools (the maintainer, 2026-10-26: UE Viewer and an UnrealScript decompiler)
 All local to the project, never committed (third_party/ is ignored; only our own scripts and
 tools/uedump's source are in the repository).
 - tools/upkdecomp.py: a fully compressed package (.xxx with .uncompressed_size) to a plain .upk.
@@ -115,7 +115,7 @@ tools/uedump's source are in the repository).
 - UE Viewer (umodel), official Linux build of 2022-01-06 (539 KB, gildor.org) in
   third_party/umodel: it is 32-bit and needs libpng12.so.0 (i386), which this system lacks, so it
   does not start yet [verified: ldd]. Not needed for the work so far (UELib covers objects and
-  script); options if wanted later (each needs Ant's yes): build UE Viewer from its source, or a
+  script); options if wanted later (each needs the maintainer's yes): build UE Viewer from its source, or a
   32-bit libpng12 beside it.
 
 Findings (2026-10-26):
@@ -143,7 +143,7 @@ Findings (2026-10-26):
 - Still to dump: the controller-layout screen (in the ui_* screen packages, not script) and the
   native aim friction (exe strings: friction multipliers, WooTargetingSystem in script).
 
-### 8. Menus: the WooScreenSet format (2026-10-27; Ant: "decode the midway binary screen format!")
+### 8. Menus: the WooScreenSet format (2026-10-27; the maintainer: "decode the midway binary screen format!")
 
 Tool: tools/screenset.py (dump / roundtrip / diff / rows / patch). Dumps (JSON + text tree) in
 work/screenset/<package>.json/.txt for PC ui_shell, ui_common, ui_ingame, ui_unlockshop and the
@@ -379,22 +379,22 @@ export entry changed (as tools/upkpatch.py does).
   unshown window. make install -> ~/.local/opt/stranglehold-native + applications-menu entry
   "Stranglehold" (started with no arguments it plays, user folder ~/.local/share/stranglehold-native
   with the controller data from make pad-data).
-- 2026-10-26 (Ant's first play): AUDIO - FMOD Ex looks up DirectSoundEnumerateA,
+- 2026-10-26 (the maintainer's first play): AUDIO - FMOD Ex looks up DirectSoundEnumerateA,
   DirectSoundCaptureEnumerateA and DirectSoundCaptureCreate8 by GetProcAddress and played nothing
   without them (both DirectSound objects in the log were Bink's; a WAV of the run was silent after
   the intro). Added (dsound.c): enumeration of the primary driver + one device, no capture devices
   [verified: SHOLD_SOUND_WAV, title and menu music from ~50 s]. STICKS: the 360's sense is Y DOWN
   positive (the menu config moves down on LeftY > 0.5; PC keyboard Desire_MoveY = S - W); the
-  bridge had up positive (Ant: menu stick upside down) - fixed for both sticks.
-- 2026-10-27 (Ant's first play, continued): STRETCHED - the game's 4:3 1024x768 back buffer was
+  bridge had up positive (the maintainer: menu stick upside down) - fixed for both sticks.
+- 2026-10-27 (the maintainer's first play, continued): STRETCHED - the game's 4:3 1024x768 back buffer was
   scaled to the 16:10 window. d3d9.c Present now passes a centred destination rectangle when the
   window's shape differs from the back buffer's by more than 1% (bars at the sides) [verified: the
-  rectangle in the log; the look itself is Ant's to see]. The default resolution stays 1024x768;
+  rectangle in the log; the look itself is the maintainer's to see]. The default resolution stays 1024x768;
   any resolution in Video Options fills the window when its shape matches. CRASH after switching
   to 2560x1600: 0x659620 (sets the viewport's widescreen flag) notifies a chain that is empty in
   the menus and read address 0x38; hook widescreen_flag sets the flag and skips the notification
-  then [verified: disassembly + Ant's backtrace; guess until run: no side effect from the skipped
-  notification]. AUTO AIM - Ant: "default it 2 but make it a setting": the profile default
+  then [verified: disassembly + the maintainer's backtrace; guess until run: no side effect from the skipped
+  notification]. AUTO AIM - the maintainer: "default it 2 but make it a setting": the profile default
   (WooEngineInfo.xxx, setting 116 Value1) is patched to 2 by make pad-data; the setting is the
   game's own Pause > Options > Aim Assist row (section 8 d). A profile saved before keeps its
   value. PACKAGE HASHES: the program checks its 43 script packages (WooEngineInfo.xxx is one;
@@ -410,11 +410,11 @@ export entry changed (as tools/upkpatch.py does).
   A Select; Control Config opens the Xbox 360 Controller Config screen (layout picker); Video
   Options footer B Back / Y Reset / Start Apply; Start applies the resolution, the game's own
   "keep these settings?" dialog follows and right + A accepts it (kept 1920x1080), no crash].
-- 2026-10-27 (Ant: "it says A is exit game on main menu and the game is running in 4:3"):
+- 2026-10-27 (the maintainer: "it says A is exit game on main menu and the game is running in 4:3"):
   EXIT GAME - m_MainMenu's PC-only Exit Game footer answers Y (event 2113) but carried the A
   image (never drawn on PC) at the A Select footer's place; screenset.py main-exit-y gives it the
   backing + Y image and the hidden storage footer's place [verified: run81 shot "(Y) Exit Game"].
-  4:3 - Ant's game runs full screen on his primary monitor, 2560x1440 (16:9; the laptop's own panel
+  4:3 - the maintainer's game runs full screen on his primary monitor, 2560x1440 (16:9; the laptop's own panel
   is 2560x1600, plus a portrait 1080x1920) [verified: kscreen-doctor], with the game set to 2560x1600,
   so the letterbox drew side bars. The game's own picture is full 16:10 [verified: run78 gameplay
   shot]. The Video Options list kept only 15 sizes (no 2560x1440); builds/gog.py CODE_PATCHES (new
@@ -425,7 +425,7 @@ export entry changed (as tools/upkpatch.py does).
 - 2026-11-01: SHADER CACHE (GAME-GOALS "Shaders"): on and working, nothing to fix. DXVK 3.1.1 keeps its
   own shader cache in ~/.cache/dxvk (<hash>.dxvk.bin/.lut), and RADV its pipeline cache in
   ~/.cache/mesa_shader_cache. [verified: run with both empty "Created cache file", 39 MB + 58 MB
-  written; next run "Found cache file ... 6272 shaders"; the installed copy found Ant's real cache
+  written; next run "Found cache file ... 6272 shaders"; the installed copy found the maintainer's real cache
   and added to it.] DXVK_STATE_CACHE_PATH in d3d9.c names a variable this DXVK no longer reads
   (it has DXVK_SHADER_CACHE_PATH) [verified: the library's strings]: harmless. First-run stutter,
   title + menus + start of the first level, hidden window, machine under load: empty caches slowest
@@ -433,10 +433,10 @@ export entry changed (as tools/upkpatch.py does).
   20 fps hold), so no compile hitch showed and no pipeline list is needed so far. The first 300
   frames' worst (403 ms empty, 899 ms filled) is start-up loading, not shaders [guess: it isn't
   worse with empty caches]. Limits: hitches under 50 ms can't show at that hold, and later levels
-  weren't measured; re-measure in a visible window if Ant sees stutter. Open: Ant's log of
+  weren't measured; re-measure in a visible window if the maintainer sees stutter. Open: the maintainer's log of
   2026-10-30 says "Created cache file" for the real cache, though that file's date and contents
   weren't reset; unexplained, and today's installed run found it normally.
-- 2026-11-12: MOVE ONTO ANTISTATIC v0.2.0 (Ant: every relevant game fully onto the shared toolkit;
+- 2026-11-12: MOVE ONTO ANTISTATIC v0.2.0 (the maintainer: every relevant game fully onto the shared toolkit;
   graphics stay: d3d9.c, d3dx.c, bink_shaders.h, DXVK). Done on a local branch while the toolkit
   was private; it went public on 2026-11-18 at v0.2.38 and this work was published then as one
   commit (see that entry). third_party/antistatic is the toolkit pinned at
@@ -450,7 +450,7 @@ export entry changed (as tools/upkpatch.py does).
     unless options.txt sets controller_deadzone (the engine's configs apply their own).
   - builds/gog.py names the modules without the Binaries/ prefix and the Makefile translates
     from <game>/Binaries (the toolkit's translator finds files by name in one folder).
-  - Gaps reported to the AntiStatic chat: its DirectInput refuses IID_IDirectInput8W and
+  - Gaps reported to AntiStatic: its DirectInput refuses IID_IDirectInput8W and
     IDirectInputDevice8W, which UE3 uses for the mouse, so runtime/dinput.c (ours) stays and
     the toolkit's is skipped (Makefile TK_SKIP) until a toolkit version has them; options.txt help
     lines are a fixed toolkit list (controller_layout has no description now).
@@ -492,7 +492,7 @@ export entry changed (as tools/upkpatch.py does).
   and frame read back after __builtin_setjmp). Discovery 170 s (61 s unloaded per the toolkit).
   Checks [verified: work/baseline/after022b against before]: every check line the same, menu and
   keyboard shots identical, the level shots the same scenes, sound from 10 s, rumble on firing,
-  first frame at 3.5 s. A first try (after022) ran while another chat compiled on the laptop
+  first frame at 3.5 s. A first try (after022) ran while something else compiled on the laptop
   (load 30): start-up took 22 s and the level run ended before the fire input; not a port
   difference, so the checks wait for load under 8 now.
 - Next pin move: AntiStatic v0.2.6 or later (its winmore.c calls are all weak defaults, so a port's
@@ -507,7 +507,7 @@ export entry changed (as tools/upkpatch.py does).
   a subset) with port.h PORT_D3D9_KEEP_ASPECT (the black-bar picture) and
   PORT_D3D9_KEEP_LOCK_COPIES (the Bink lock copies); runtime/d3dx.c (d3dx9_28) and bink_shaders.h
   stay. DXVK 3.1.1 is now built here by the toolkit's tools/d3d9/build_dxvk.sh with no patches
-  (make dxvk; source third_party/dxvk, a clean copy of larush-native's v3.1.1 tree, nothing
+  (make dxvk; source third_party/dxvk, a clean copy of the v3.1.1 tree, nothing
   downloaded); the earlier library came from LA Rush's build. SHOLD_SHOT / SHOLD_LOG_LOCKS keep
   their names (port_getenv under PORT_ENV SHOLD).
   - New with the bridge: 16x anisotropic filtering by default (option anisotropic), option vsync
@@ -534,7 +534,7 @@ export entry changed (as tools/upkpatch.py does).
   meets: DuplicateHandle (imported here) makes real new handles; a thread made after another
   ended reuses that one's stack, TEB and TLS; abandoned mutexes, TlsFree, FindFirstFile
   wildcards; D3D9 LockRect/LockBox refuse rectangles outside the level. UE3 runs many threads, so
-  run work/baseline.sh (paced) against work/baseline/ref and tell the AntiStatic chat about any
+  run work/baseline.sh (paced) against work/baseline/ref and report to AntiStatic any
   difference that isn't explained by those.
   v0.2.36 fixes the --hash draw column (every device call hashed as method 0); this port's checks
   don't use --hash (no deterministic mode for UE3 here), so nothing to rerecord for it.
@@ -552,7 +552,7 @@ export entry changed (as tools/upkpatch.py does).
   - Checks [verified: work/baseline/after0238 against ref, paced, the laptop at load ~8]: every check
     line the same; rumble 29 events (27); sound alike; menu shots within 0-1.8/255 on average,
     level shots the same scenes at real-time-shifted moments; first frame 5.1 s.
-- 2026-11-18: ANISOTROPIC FILTERING IN VIDEO OPTIONS (Ant: "put anisotropic filtering in the game's
+- 2026-11-18: ANISOTROPIC FILTERING IN VIDEO OPTIONS (the maintainer: "put anisotropic filtering in the game's
   video options"). A row under Decals, "Anisotropic Filtering" ON (16x) / OFF, changed while the
   game runs and kept in options.txt (option anisotropic).
   - Menu (tools/screenset.py video-aniso, installed by make pad-data): clone_row copies the Decals
@@ -587,7 +587,7 @@ export entry changed (as tools/upkpatch.py does).
   real-time runs (no --test for UE3 here), so those gains are small for it: decide then whether to
   keep the defaults. Build: make gen objects depend on port.h and runtime/cpu/*.h (cpu.h reads
   port.h), regenerate gen/d3d9_gen.c, run work/baseline.sh and rerecord ref.
-- 2026-11-23: ANTISTATIC v0.2.47 (Ant, via Recomp Advisor: from v0.2.39 through v0.2.46): caught
+- 2026-11-23: ANTISTATIC v0.2.47 (from v0.2.39 through v0.2.46): caught
   C++ exceptions and SEH4 __except blocks carry on in VC 2005/2008 programs (this one is msvcr80 /
   msvcp80); portable x87 / SSE maths on by default (PORT_X87_PORTABLE, PORT_SSE_PORTABLE kept);
   a fixed test card under --test. Makefile: generated objects depend on port.h and
@@ -605,15 +605,9 @@ export entry changed (as tools/upkpatch.py does).
     3.5 s. No C++ exception is thrown in these runs. Recorded as the new work/baseline/ref.
   - Open: a forced throw on the real game (HOOKS test_throw + SHOLD_TEST_THROW) inside a function
     with a catch that runs in the menus; needs a rebuild with the hook, now on the build PC.
-- 2026-11-23: the game folder (13 GB) is on two other PCs (Ant's OK): builds and routine checks
-  go there, this laptop only for final checks. The Xbox 360 copy (6.7 GB, reading/compare only)
-  was moved to the Trash at Ant's request. 2026-12-14: the last unpacked copy (the Deck's) was
-  trashed and its Trash emptied. No 360 disc image, xex or archive of it exists on any of Ant's
-  machines or in his archive (the file-cleanup chat's search; one PC unreachable, never sent a
-  copy). So the 360 is gone: the open check of the PC's ControllerConfigs against the 360's and
-  reading its executable for console-only code (section 4) can't run unless Ant rips the disc
-  again. What section 4 records from it stays [verified] as checked at the time (work/ dumps,
-  work/woo_builds.py results).
+- 2026-12-14: no Xbox 360 copy is at hand any more, so two checks can't run without a new rip: the PC's
+  ControllerConfigs against the 360's, and reading its executable for console-only code (section 4).
+  What section 4 records from it stays [verified] as checked at the time.
 - 2026-11-24: ANTISTATIC v0.2.50, the caught-exception check and the build PC.
   - Exception test (SHOLD_TEST_THROW=1 SHOLD_TEST_THROW_TYPE=wstr; HOOKS try_throw on 0x7180a0 hands
     to the toolkit's eh_test_throw only when called from 0x718efd, inside 0x718e90's C++ try, states
@@ -637,7 +631,7 @@ export entry changed (as tools/upkpatch.py does).
     [verified]: every check line the same except one fewer "Xbox button names in use" (the build
     PC has no gamepad; the laptop's built-in one counts in its keyboard run), rumble 27, sound
     alike, shots the same screens. Third-party libraries there: third_party/sdl3 and dxvk-native
-    copied from here; Python: etm-native's venv (Capstone 5.0.7).
+    copied from here; Python: a venv (Capstone 5.0.7).
   - Check tiers: per change, the touched route of work/baseline.sh on the farm (offscreen, the build
     PC or another); before an install or toolkit move, all of tests/baseline.sh plus the translation
     compare; the exception route after a toolkit move.

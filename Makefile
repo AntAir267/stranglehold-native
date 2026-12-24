@@ -1,7 +1,7 @@
 # Stranglehold native: build the runtime and the C generated from the user's own game files.
 #   make GAME=<the installed game's folder (Binaries/, StrangleholdGame/)>
 # Python with Capstone: the repository's .venv
-PY ?= $(firstword $(wildcard .venv/bin/python) $(wildcard $(HOME)/DevWork/larush-native/.venv/bin/python) python3)
+PY ?= $(firstword $(wildcard .venv/bin/python) python3)
 GAME ?= $(HOME)/.local/share/stranglehold-native/game
 BUILD_CFG ?= builds/gog.py
 # Parallel compiles: each takes ~300 MB; keep it modest so the laptop stays usable.

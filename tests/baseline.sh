@@ -11,6 +11,7 @@ set -u
 # hidden window without waiting, so the pace keeps the scripts where they were.
 export SHOLD_PACE=20 SHOLD_TEST_PROGRESS=1
 cd "$(dirname "$0")/.."
+[ -e tests/farm.sh ] && . tests/farm.sh   # (the maintainer's own machines; not in the public copy)
 out=$1; bin=${2:-build/stranglehold}
 mkdir -p "$out"
 mkdir -p "$out.users"
@@ -54,7 +55,7 @@ grep -hE "menus:|packages:|prompts:|rumble:|present param|frames [0-9]+:|time li
 bad=0
 check() { # name, log, user folder, fewest frames, shots
   n=$(grep -oE 'time limit reached after [0-9]+ frames$' "$2" | grep -oE '[0-9]+' | tail -1)
-  "$HOME"/DevWork/Games/tools/run-check "$2" --dumps "$3" --min-dumps $5 --min-moving 2 --fail "not implemented|no live function" > "$2.check" 2>&1 \
+  "${RUN_CHECK:-tests/run_check.sh}" "$2" --dumps "$3" --min-dumps $5 --min-moving 2 --fail "not implemented|no live function" > "$2.check" 2>&1 \
     && [ "${n:-0}" -ge $4 ] && tests/moving.sh "$2" > "$2.moving" && { echo "$1 ok: $n frames, $5 shots"; return; }
   echo "$1 FAIL: ${n:-no} frames (at least $4 wanted); $(tail -1 "$2.check") $(cat "$2.moving" 2>/dev/null)"; bad=1; }
 check r1 "$out/r1_menu.log" "$out.users/user_menu" 2350 4

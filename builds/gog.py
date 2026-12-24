@@ -59,7 +59,7 @@ CODE_PATCHES = {
     # the Video Options resolution list keeps only 15 sizes (a chain of width/height compares,
     # 0x6d5690-0x6d57b8: 640x480/400, 800x600, 1024x768, 1280x1024/800/720, 1600x1200,
     # 2560x1600, 1920x1200/1080, 1680x1050, 1440x900, 1152x720, 1360x768, 848x480) [verified:
-    # disassembly]: no 2560x1440 (Ant's 16:9 monitor showed the 16:10 2560x1600 with bars). Every
+    # disassembly]: no 2560x1440 (a 16:9 monitor showed the 16:10 2560x1600 with bars). Every
     # size the display offers is accepted, as GOG's loader did ("Unlock all resolutions" in
     # Binaries/patches/main.patch: the same bytes): the first compare's jne goes, and the 640
     # branch jumps to the accept code 0x6d57ba
@@ -84,7 +84,7 @@ HOOKS = {
     0x6f85c0: 'localize',
     # (this, bool wide): sets the viewport client's widescreen flag (+0x1b8) and, when it changes,
     # tells [[[GEngine 0x10ae0e8]+0x2d8] -> 0x6419d0 -> +0xe4]+0x38 (two 0x7fa notifications); with
-    # that chain empty it reads address 0x38 and the game crashed (Ant's session: 20 s after
+    # that chain empty it reads address 0x38 and the game crashed (a play session: 20 s after
     # switching to 2560x1600 in the menus) [verified: disassembly of 0x659620 and the crash
     # backtrace 0x8f5100 -> 0x663100 -> 0x662380 -> 0x659620]: the hook skips the notification then
     0x659620: 'widescreen_flag',

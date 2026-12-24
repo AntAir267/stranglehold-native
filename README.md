@@ -7,7 +7,7 @@ a new stand-in for the parts of Windows it uses, on SDL3. Its Direct3D 9 drawing
 through DXVK.
 
 > **Generally untested.** So far only the menus and the first level have been played, with a
-> controller, on one computer (a Radeon 890M laptop). Nothing past that has been
+> controller, on one computer (a laptop with AMD graphics). Nothing past that has been
 > played. Expect crashes and missing pieces, and please report what you find in Issues. There
 > are no downloads: you build it yourself from your own copy of the game.
 

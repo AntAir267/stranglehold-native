@@ -738,7 +738,7 @@ def patch_main_exit_y(ss):
     """m_MainMenu: the PC-only Exit Game footer is the Y button (event 2113; the screen's Y handler
     opens the exit prompt) but carries the A image (never drawn on PC) and sits where the A
     Select footer is (x 172 vs 170), which footers-visible shows [verified: dump of m_MainMenu;
-    Ant: "it says A is exit game on main menu"]. It gets the backing + Y image of the hidden
+    reported: "it says A is exit game on main menu"]. It gets the backing + Y image of the hidden
     'storage location' Y footer and that footer's place (x 318)."""
     sc = ss.screen('m_MainMenu')
     exit_obj = store_obj = None
@@ -865,7 +865,7 @@ def _set_focus_target(sc, obj_off, event, target):
 
 
 def patch_video_aniso(ss):
-    """m_pcVideoOptions: an Anisotropic Filtering row under Decals (Ant: "put anisotropic filtering
+    """m_pcVideoOptions: an Anisotropic Filtering row under Decals (asked for: "put anisotropic filtering
     in the game's video options"), a copy of the Decals row with the same ON / OFF list (#9003),
     its value in screen var ANISO_VAR (answered and set by the runtime: option anisotropic, ON
     16x, OFF off) and the label key Anisotropic_Filtering (the runtime's Localize hook gives the

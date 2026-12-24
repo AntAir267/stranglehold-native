@@ -572,7 +572,7 @@ int game_driving(void)
     return 0;
 }
 
-/* hooks the shared runtime calls (from 1nsane-native and larush-native): nothing to do here yet */
+/* hooks the shared runtime calls (from earlier ports): nothing to do here yet */
 void video_skip_press(void) {}
 uint32_t video_cocreate(uint32_t clsid, uint32_t iid, uint32_t ppv) { (void)clsid; (void)iid; (void)ppv; return 0x80040111u; }
 void padgame_frame(unsigned long frame) { (void)frame; }    /* (pads go in on the game thread: pad_tick) */

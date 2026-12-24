@@ -188,7 +188,7 @@ def patch(u):
 
 def patch_profile_defaults(game, user):
     """WooEngineInfo: the new profile's Auto Aim (setting 116) at level 2, the 360's default, in
-    place of the PC's 0 (Ant: "default it 2 but make it a setting"); a same-size edit of the
+    place of the PC's 0 (asked for: "default it 2 but make it a setting"); a same-size edit of the
     DefaultSettings entry's Value1 [verified: one PropertyId=116 entry in Default__WooProfileSettings]"""
     src = os.path.join(game, 'StrangleholdGame', 'CookedPC', 'WooEngineInfo.xxx')
     u = bytearray(upkdecomp.decompress(open(src, 'rb').read()))

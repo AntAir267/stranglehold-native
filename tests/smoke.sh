@@ -1,19 +1,16 @@
 #!/bin/bash
-# The short check for the farm and the toolkit's release check (.t7-needs smoke): build, make a user
+# The short check: build (the libraries of third_party/README.md must be there), make a user
 # folder from the game files, start off-screen, press Start with a scripted pad and look at the log.
 # Exit 0 only when the menus were reached with the pad's images, with frames still being drawn to the
 # end. SHOLD_TEST_FREEZE=1000 forces a freeze, which must FAIL.
 cd "$(dirname "$0")/.." || exit 1
-# a scratch copy (t7 cross-check) lacks the git-ignored libraries: link them from the main checkout
-M=$HOME/DevWork/stranglehold-native
-for l in third_party/sdl3 third_party/dxvk-native; do
-  [ -e "$l" ] || [ ! -e "$M/$l" ] || ln -s "$M/$l" "$l"
-done
+[ -e tests/farm.sh ] && . tests/farm.sh   # (the maintainer's own machines; not in the public copy)
 GAME=${GAME:-$HOME/.local/share/stranglehold-native/game}
-PY=${PY:-$(for p in .venv/bin/python "$HOME/DevWork/etm-native/.venv/bin/python" python3; do
+PY=${PY:-$(for p in .venv/bin/python python3; do
   "$p" -c 'import capstone' 2>/dev/null && echo "$p" && break; done)}
+[ -n "$PY" ] || { echo "smoke: FAIL: no Python with capstone found (README.md, Building; or set PY)"; exit 1; }
 O=${SMOKE_OUT:-work/smoke}; mkdir -p work; rm -rf "$O"; mkdir -p "$O"
-make GAME="$GAME" PY="$PY" JOBS="${T7_JOBS:-4}" build/stranglehold build/lib/libSDL3.so.0 \
+make GAME="$GAME" PY="$PY" JOBS="${JOBS:-4}" build/stranglehold build/lib/libSDL3.so.0 \
   build/lib/libdxvk_d3d9.so.0 > "$O/make.log" 2>&1 || { echo "smoke: build failed ($O/make.log)"; exit 1; }
 "$PY" tools/upkpatch.py "$GAME" "$O/user" > "$O/patch.log" 2>&1 || { echo "smoke: pad data failed ($O/patch.log)"; exit 1; }
 echo "skip_intro = on" > "$O/user/options.txt"   # (a new folder plays about 75 s of logo movies first)
@@ -29,8 +26,8 @@ for want in "packages: WooEngineInfo.xxx checked" "menus: Xbox button images sho
   grep -q "$want" "$O/run.log" || bad="$bad; no \"$want\""
 done
 moving=$(tests/moving.sh "$O/run.log") || bad="$bad; $moving"
-# the farm's shared check: crash lines, and two different pictures (the title, then the main menu)
-"$HOME"/DevWork/Games/tools/run-check "$O/run.log" --dumps "$O/user" --min-dumps 2 --min-moving 2 \
+# crash lines, and two different pictures (the title, then the main menu)
+"${RUN_CHECK:-tests/run_check.sh}" "$O/run.log" --dumps "$O/user" --min-dumps 2 --min-moving 2 \
   --fail "not implemented|no live function" > "$O/check.txt" 2>&1 || bad="$bad; run-check: $(tail -1 "$O/check.txt")"
 [ -z "$bad" ] && { echo "smoke: ok (1450 frames, 2 different pictures, $moving)"; exit 0; }
 echo "smoke: FAIL: $bad ($O/run.log)"; exit 1
