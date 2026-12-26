@@ -30,8 +30,9 @@ Unpacked with innoextract (never run) to ~/.local/share/stranglehold-native/game
 - wxWidgets 2.6.2: the engine's application loop starts through wxEntry (279 imports, mostly
   base-class methods its wxApp/wxFrame subclasses' vtables point at).
 - Binaries/dinput8.dll + patches/main.patch: GOG's 2019 patch loader. Its patches (to redo
-  natively later, not by loading it): unlock all resolutions (a 640x480 check), a 16:9 HUD
-  layout, FOV on F5/F6/F7 saved in Binaries/Settings.ini.
+  natively, not by loading it): unlock all resolutions (a 640x480 check), the 16:9 HUD layout on
+  screens wider than 16:9, FOV on F5/F6/F7 saved in Binaries/Settings.ini. All three have their own
+  version here (Progress, 2026-12-24); the keys don't: the setting is a Video Options row.
 
 ### 3. What is translated (builds/gog.py)
 Five modules, each at its own preferred base, as one program: Retail-Stranglehold.exe
@@ -699,3 +700,57 @@ export entry changed (as tools/upkpatch.py does).
   toolkit's own stub game tests it. [verified, one program file on both cards, NVIDIA with the
   validation layers and AMD:] tests/baseline.sh and tests/throw_check.sh; on NVIDIA also the throw
   caught in MSVCP80, smoke ok and forced freeze FAIL; on AMD also tests/shader_cache.sh.
+- 2026-12-24: FIELD OF VIEW AND SCREENS WIDER THAN 16:9 (the maintainer: "add the field of view setting and 16:9
+  fix").
+  - What the game does [verified: disassembly, SHOLD_FOV_LOG, shots]: the view setup 0x8495b0 asks the
+    player camera for its angle (0x728be0, its only caller) and scales it by the screen's shape over
+    the camera's (+0x1b8). In play the camera's shape follows the screen's, so 50 degrees always span the
+    whole width: at 2560x1080 the picture loses its top and bottom. Cut-scene cameras have a fixed 16:9
+    shape (+0x1b0 bit 1). The 2D screens (0x6d9a30, 0x662380) already use the 1280x720 layout at 16:9 and
+    16:10; other shapes got the 640x480 one, so GOG's "16:9 HUD" patch only matters on wider screens.
+  - Now: hook camera_fov scales the tangent of half the angle, by option field_of_view (degrees added to
+    the normal camera's 50; 0 the default, -20 to 60) and, on a screen wider than 16:9, by its shape over
+    16:9 (the 16:9 height, more at the sides). Projection, culling and level of detail follow, being derived
+    from it. Fixed-shape cameras are left alone. Hooks hud_scale and viewport_shape give wider screens the
+    16:9 layout (stretched to the width, as GOG's patch leaves it).
+  - GOG's patch multiplies the tangent by 0.75 x the screen's shape at every shape, so its own default at
+    16:9 is x1.333, about field_of_view = 14 here [verified: its bytes at 0x8497ca]. Ours defaults to
+    the original program's view.
+  - Menu: a Field of View row under Anisotropic Filtering (screenset.py video-fov: value var 9997, choices
+    var 9996, answered by hooks var_get / var_set / var_list: Default, +5 ... +40). The backdrop behind the
+    menu changes with it. Users need the new ui_shell.xxx (make pad-data / make install) for the row;
+    the option works without it.
+  - Checks: tests/fov_check.sh (the row stepped with the pad and kept; the first level at 0, +20 and at
+    2560x1080, SHOLD_TEST_RES). [verified, one program file on both cards, NVIDIA with the validation
+    layers and AMD:] fov_check (tangent x1.000, x1.502, x1.333), baseline.sh, throw_check.sh; on NVIDIA
+    also smoke ok and forced freeze FAIL; on AMD also shader_cache.sh.
+  - Not checked: the zooming abilities (Precision Aim, 40 to 10 degrees) with a wider view, vehicles, and
+    a real ultrawide monitor.
+- 2026-12-25: THE DOWNLOAD (0.1.0-alpha, a Linux AppImage; tools/release/, made by AntTools' packager). Setup, on
+  the player's computer: copies and checks the game's files (files.manifest: sizes and SHA-256), translates the
+  program, builds it with the bundled compiler and makes the controller data (tools/pad_data.py, which runs
+  upkpatch.py in a work folder and keeps a player's own changed file as NAME.kept-N).
+  - tools/lzo1x.c is our own LZO1X reader and writer, since the system's liblzo2 may be missing and its licence
+    (GPL) keeps it out of the download. upkdecomp.lzo() takes lib/liblzo1x.so beside tools/ when it is there, else
+    liblzo2. [verified: with liblzo2 the nine packages come out byte for byte as before the change; with ours the
+    seven compressed ones differ in size by under 0.5% and unpack, with liblzo2, to the same bytes.]
+  - GOG's installer: the bundled innoextract 1.9 lists it, and all 1,107 files of the manifest are named in
+    the list [verified]; unpacking it through setup hasn't been run (its .bin files are no longer at hand).
+  - Memory: the translation's one process peaks at 5.87 GiB [verified: measured, 311 s with other jobs running], so
+    the notes ask for 8 GB or more.
+  - tests/setup_window.py APPIMAGE [--pad]: the download used as a player would (setup window, build, Play, a new game, the first
+    level), with mouse and keyboard or with a controller made through /dev/uinput. Its first pass was wrong: it took the
+    checkpoint file for the level (it is written when a new game starts to load). It passes now only with the health bar showing
+    and the picture following the input.
+- 2026-12-25: THE MOUSE IN THE MENUS did nothing: AntiStatic v0.2.70's GetCursorPos doesn't follow the real mouse, and the
+  viewport (0x8f4a60) sends GetCursorPos's point to the screen engine each tick (MouseXYInput, event 0x40c; the item under it:
+  0x9b5a90). game.c's port_window_to_game notes the mouse's place in the picture (the bars taken off), and mouse_tick puts the
+  cursor there before the next tick, in screen coordinates (ClientToScreen: the window's client area is at 42, -8, not 0, 0;
+  the first version, f5337d9, left that out and was off by it). Take both out when the pin moves to v0.2.71, which does it.
+  - Menu keys: Enter is Start (event 1013), Space is choose (1010). Enter on New Game does nothing with the original's own
+    menu and Startup files too [verified: a run without our controller data], so it stays.
+  - Checked [verified]: mouse only, real pointer events on Xwayland, 1024x768 in a window of that size and in 1600x900 (bars):
+    New Game and Normal start the game. At 20 fixed points (first size) the item lit is the one AntiStatic main (755abad) lights,
+    whose positions were logged and exact. "It opens on a click" alone missed the offset: compare points beside the items too.
+    Full suite on this version clean on NVIDIA (validation: nothing reported) and AMD.
+    Not checked: true full screen with a window manager, HiDPI scaling.

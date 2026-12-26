@@ -769,6 +769,7 @@ def patch_main_exit_y(ss):
 ANIM_OPS = {1016, 1017, 1019, 1020, 1021, 1022, 1024, 1033, 1056, 1064, 1074}  # first argument: animation index
 NODE_ARG_TYPES = (5, 6, 10, 11)                                            # arguments that point at a node
 ANISO_VAR = 9998   # [guess until run] a free screen var id; the runtime answers it (game.c, hooks var_get/var_set)
+FOV_VAR, FOV_LIST = 9997, 9996   # the Field of View row's value and its choices (runtime)
 
 
 def _subtree_offs(sc, off):
@@ -864,42 +865,55 @@ def _set_focus_target(sc, obj_off, event, target):
                 sc.put32(e['args'][1]['off'] + 4, target)
 
 
-def patch_video_aniso(ss):
-    """m_pcVideoOptions: an Anisotropic Filtering row under Decals (asked for: "put anisotropic filtering
-    in the game's video options"), a copy of the Decals row with the same ON / OFF list (#9003),
-    its value in screen var ANISO_VAR (answered and set by the runtime: option anisotropic, ON
-    16x, OFF off) and the label key Anisotropic_Filtering (the runtime's Localize hook gives the
-    text). Decals' Down goes to it; its Up to Decals, its Down to itself."""
+def _add_video_row(ss, name, label_key, value_var, list_var=None):
+    """m_pcVideoOptions: a row under the last one, a copy of the Decals row with its value in screen
+    var value_var, its choices from list_var (Decals' ON / OFF list, #9003, if not given) and the
+    label key label_key. The row above gets Down to it; its Up goes there, its Down to itself."""
     sc = ss.screen('m_pcVideoOptions')
-    dec = next(n for n in sc.walk_nodes() if n['tag'] == 'OBJ' and 'x' in n and
-               any(a['type'] == 9 and a['value'] == 9251 for a in n['x']['args']))
+    def is_row(n):
+        return n['tag'] == 'OBJ' and 'x' in n and 'xform' in n and n['x']['u0'].to_bytes(4, 'big') == b'LIST'
+    dec = next(n for n in sc.walk_nodes() if is_row(n) and any(a['type'] == 9 and a['value'] == 9251 for a in n['x']['args']))
     parent = next(n for n in sc.walk_nodes() if dec['off'] in [c['off'] for c in n.get('children', [])])
+    rows_y = sorted((c['xform'][7], c['off']) for c in parent['children'] if is_row(c))
+    step, (last_y, last) = rows_y[-1][0] - rows_y[-2][0], rows_y[-1]     # (rows are ~29.5 apart)
     new, nmap = clone_row(sc, dec['off'])
     xa = sc.u32(new + 0x1c)
-    for a in sc.args(sc.u32(xa + 4)):                 # the value var
-        if a['type'] == 9 and a['value'] == 9251:
-            sc.put32(a['off'] + 4, ANISO_VAR)
-    key = sc.add_strings([b'Anisotropic_Filtering'])[0]
+    for a in sc.args(sc.u32(xa + 4)):
+        if a['type'] == 9 and a['value'] == 9251:                       # the value var
+            sc.put32(a['off'] + 4, value_var)
+        elif a['type'] == 9 and a['value'] == 9003 and list_var:         # the list of choices
+            sc.put32(a['off'] + 4, list_var)
+    key = sc.add_strings([label_key.encode()])[0]
     for o in nmap.values():
         if sc.tag(o) == 'TEXT' and sc.string(sc.u32(o + 0x10)) == b'Decals':
             sc.put32(o + 0x10, key)
-    tr = sc.u32(new + 0x14)                           # one row lower (rows are ~29.5 apart)
-    sib = [c for c in parent['children'] if c['tag'] == 'OBJ' and 'xform' in c and 'x' in c]
-    ys = sorted(c['xform'][7] for c in sib)
-    step = ys[-1] - ys[-2] if len(ys) > 1 else 29.5
-    struct.pack_into(sc.e + 'f', sc.b, tr + 4 * 7, dec['xform'][7] + step)
-    _set_focus_target(sc, dec['off'], 1007, new)      # Decals: Down
-    _set_focus_target(sc, new, 1006, dec['off'])      # the new row: Up (Down: itself, copied)
+    struct.pack_into(sc.e + 'f', sc.b, sc.u32(new + 0x14) + 4 * 7, last_y + step)
+    _set_focus_target(sc, last, 1007, new)            # the row above: Down
+    _set_focus_target(sc, new, 1006, last)            # the new row: Up
+    _set_focus_target(sc, new, 1007, new)             # ... Down: itself
     cl = sc.u32(parent['off'] + 0x18)
     kids = [sc.u32(cl + 4 + 4 * k) for k in range(sc.u32(cl))]
-    i = kids.index(dec['off']) + 1
+    i = kids.index(last) + 1
     kids[i:i] = [new]
     sc.put32(parent['off'] + 0x18, sc.append(struct.pack(sc.e + 'I', len(kids)) + b''.join(struct.pack(sc.e + 'I', k) for k in kids)))
-    print('video-aniso: row @%#x (from Decals @%#x), y %g, %d nodes' % (new, dec['off'], dec['xform'][7] + step, len(nmap)))
+    print('%s: row @%#x (from Decals @%#x), y %g, %d nodes' % (name, new, dec['off'], last_y + step, len(nmap)))
+
+
+def patch_video_aniso(ss):
+    """Anisotropic Filtering, ON / OFF (asked for: "put anisotropic filtering in the game's video
+    options"): the runtime answers and sets ANISO_VAR (option anisotropic, ON 16x) and gives the
+    label's text (its Localize hook)."""
+    _add_video_row(ss, 'video-aniso', 'Anisotropic_Filtering', ANISO_VAR)
+
+
+def patch_video_fov(ss):
+    """Field of View, a list the runtime gives (FOV_LIST; option field_of_view), after video-aniso."""
+    _add_video_row(ss, 'video-fov', 'Field_of_View', FOV_VAR, FOV_LIST)
 
 
 PATCHES = {
     'video-aniso': patch_video_aniso,
+    'video-fov': patch_video_fov,
     'main-exit-y': patch_main_exit_y,
     'controlconfig-always': lambda ss: patch_settings_route(ss, 'always'),
     'controlconfig-pad': lambda ss: patch_settings_route(ss, 'pad'),

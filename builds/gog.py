@@ -107,4 +107,22 @@ HOOKS = {
     0x7c4283b3: 'io_put',
     0x9b6990: 'var_get',
     0x9b6a40: 'var_set',
+    # the variable store's list getter (thiscall: a, id, node, &texts, x; ret 0x14): returns how many
+    # texts a LIST row has and points texts at an array of wide strings [verified: disassembly, and
+    # the LIST widget's init 0x9bd6a0]: the Field of View row's choices (game.c)
+    0x9b6af0: 'var_list',
+    # APlayerCamera's field of view (thiscall, returns degrees in ST0: calls the script's
+    # GetFOVAngle), asked only by the view setup 0x8495b0, which builds the projection, the culling
+    # frustum and the level-of-detail factor from it and widens it to the screen's shape
+    # [verified: disassembly, call graph]: option field_of_view (game.c)
+    0x728be0: 'camera_fov',
+    # (this: width +4, height +8; &x scale, &y scale; ret 8) the 2D screens' scale: 1/1280 and 1/720
+    # when the shape is within 0.01 of 16:10 or 16:9, else 1/640 and 1/480, the 4:3 layout
+    # [verified: disassembly]; and (this = the viewport) the widescreen flag by the same shapes:
+    # wider screens get the 16:9 layout too, as GOG's loader did ("16:9 HUD layout" in
+    # Binaries/patches/main.patch) (game.c)
+    0x6d9a30: 'hud_scale',
+    0x662380: 'viewport_shape',
+    # FWindowsViewport's resize (thiscall: width, height, full screen, x, y): tests give it a size
+    0x8f41b0: 'viewport_resize',
 }

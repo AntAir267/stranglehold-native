@@ -18,13 +18,20 @@ anything is built. The C made from the game stays on your computer (`gen/`, igno
 
 ## What works
 
-- Menus, movies, music and sound, keyboard and mouse.
+- Menus, movies, music and sound, keyboard and mouse. As in the original PC game, Enter passes
+  the title screen, and Space or a click chooses in the menus.
 - Controllers with the Xbox 360 version's controls: its four controller layouts, its
   Control Config screen (picked automatically while a controller is in use), Xbox button
   pictures in the menus and button prompts, rumble, and Auto Aim starting at level 2 as on the
   360 (Pause > Options > Aim Assist changes it). With keyboard and mouse the PC menus come back.
 - Every resolution your screen offers (the PC version only listed 15); a picture of a different
   shape from the screen gets bars instead of being stretched.
+- A field of view setting (Settings > Video Options > Field of View): Default is the original
+  2007 view, and +5 to +40 degrees show more. Zooms keep their proportion, and cut-scenes with a fixed
+  picture shape stay as they were framed. About +15 should match the GOG
+  release's normal view (worked out from its patch, not compared side by side).
+- Screens wider than 16:9 show more at the sides instead of losing the top and bottom, and use the
+  16:9 layout for the menus and on-screen displays, which are still stretched to the screen's width.
 
 What hasn't been checked: anything past the first level, saving and loading over a whole game,
 other graphics cards, multiplayer.
@@ -56,7 +63,7 @@ Then `make` translates the program (a few minutes, about 74,000 functions), comp
 
 Run `build/stranglehold` (add `--window` for a window). Saves and settings go to the user
 folder; `options.txt` there holds the port's few extra settings (display, rumble,
-controller_layout, frame_limit).
+controller_layout, frame_limit, field_of_view).
 
 ## How it's made
 

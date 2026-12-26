@@ -1,7 +1,7 @@
 """Decompress an Unreal Engine 3 fully compressed package (the CookedPC/CookedXenon .xxx files that
 have a .uncompressed_size beside them): tag, block size, (compressed, uncompressed) totals, then
-per block (compressed, uncompressed) sizes and the blocks. Blocks are LZO1X (through the
-system's liblzo2) or zlib. The Xbox 360 files use the same container with a big-endian header,
+per block (compressed, uncompressed) sizes and the blocks. Blocks are LZO1X (through our
+own lzo1x.c or the system's liblzo2) or zlib. The Xbox 360 files use the same container with a big-endian header,
 and their blocks are LZO1X too, not LZX [verified 2026-10-26: all 48 fully compressed
 CookedXenon packages, 1491 blocks, each decoded to exactly its listed size, totals match and
 every result starts with the package tag; work/x360_lzo_check.txt]. The other 830 CookedXenon
@@ -9,22 +9,32 @@ every result starts with the package tag; work/x360_lzo_check.txt]. The other 83
 
     upkdecomp.py <file.xxx> <out.upk>
 """
+import ctypes
+import os
 import struct
 import sys
 import zlib
-import ctypes
 
 _lzo = None
 
 
-def lzo1x(chunk, usize):
+def lzo():
+    """the LZO1X library: a download's own (tools/lzo1x.c, built into its lib/), else the system's liblzo2"""
     global _lzo
     if _lzo is None:
-        _lzo = ctypes.CDLL('liblzo2.so.2')
-        _lzo.__lzo_init_v2(1, -1, -1, -1, -1, -1, -1, -1, -1, -1)
+        ours = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib', 'liblzo1x.so')
+        if os.path.exists(ours):
+            _lzo = ctypes.CDLL(ours)
+        else:
+            _lzo = ctypes.CDLL('liblzo2.so.2')
+            _lzo.__lzo_init_v2(1, -1, -1, -1, -1, -1, -1, -1, -1, -1)
+    return _lzo
+
+
+def lzo1x(chunk, usize):
     out = ctypes.create_string_buffer(usize)
     n = ctypes.c_ulong(usize)
-    r = _lzo.lzo1x_decompress_safe(chunk, ctypes.c_ulong(len(chunk)), out, ctypes.byref(n), None)
+    r = lzo().lzo1x_decompress_safe(chunk, ctypes.c_ulong(len(chunk)), out, ctypes.byref(n), None)
     if r != 0:
         raise ValueError('LZO error %d' % r)
     return out.raw[:n.value]

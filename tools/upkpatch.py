@@ -116,8 +116,7 @@ def includes_of(pk, data):
 
 
 def lzo_compress(chunk):
-    lib = ctypes.CDLL('liblzo2.so.2')
-    lib.__lzo_init_v2(1, -1, -1, -1, -1, -1, -1, -1, -1, -1)
+    lib = upkdecomp.lzo()
     out = ctypes.create_string_buffer(len(chunk) + len(chunk) // 16 + 64 + 3)
     n = ctypes.c_ulong(0)
     wrk = ctypes.create_string_buffer(1 << 20)
@@ -221,13 +220,14 @@ def patch_ui(game, user):
     runtime), the A/B footers the PC hides shown (their Xbox button images drawn while a pad is in
     use: runtime/game.c), the video screen's Apply footer with the Start button, and the pause
     menu's Vibration row (hidden on PC: the port has rumble now), and the main menu's Exit Game
-    footer on the Y button it answers to, and Video Options' Anisotropic Filtering row."""
+    footer on the Y button it answers to, and Video Options' Anisotropic Filtering and
+    Field of View rows."""
     import subprocess
     src = os.path.join(game, 'StrangleholdGame', 'CookedPC')
     dst = os.path.join(user, 'StrangleholdGame', 'CookedPC')
     os.makedirs(dst, exist_ok=True)
     tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'screenset.py')
-    for pkg, names in (('ui_shell', ['controlconfig-pad', 'footers-visible', 'video-apply-icon', 'main-exit-y', 'video-aniso']),
+    for pkg, names in (('ui_shell', ['controlconfig-pad', 'footers-visible', 'video-apply-icon', 'main-exit-y', 'video-aniso', 'video-fov']),
                        ('ui_ingame', ['pause-vibration'])):
         subprocess.run([sys.executable, tool, 'patch', os.path.join(src, pkg + '.xxx'),
                         os.path.join(dst, pkg + '.xxx')] + names, check=True,

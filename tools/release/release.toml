@@ -1,0 +1,66 @@
+# Stranglehold's release, for the AntTools packager (release/README.md)
+name = "stranglehold-recompiled"
+title = "Stranglehold Recompiled"
+comment = "The 2007 action game, rebuilt from your own GOG copy"
+categories = "Game;ActionGame;"
+wm_class = "stranglehold-native"
+file_stem = "Stranglehold_Recompiled"
+version_file = "tools/release/VERSION"
+icon = "assets/icon.png"
+glibc = "2.38"
+smoke_image = "24.04"
+smoke_gpu = true
+kit = 4
+hook = "tools/release/build.sh"
+parts = ["python", "capstone", "zig", "innoextract", "sdl3"]
+stubs = ["libz.so.1"]
+game_manifest = "tools/release/files.manifest"
+never = ["*.exe", "*.dll", "*.xxx", "*.bik", "*.upk", "gen/*", "*.spv", "*.pyc"]
+user_env = "SHOLD_USER"
+env_prefix = "SHOLD_"
+setup = ["--setup-from", "{game}", "--no-launch"]
+built = "bin/stranglehold"
+setup_minutes = 150
+
+[launcher]
+about = "Stranglehold, rebuilt for today's computers. It needs your own copy from GOG: this copies the game from it (13 GB), checks it and builds the port, once, on this computer. The build takes about ten minutes on a fast computer, and up to an hour or more on a slow one."
+hint = "Show it GOG's installer (setup_stranglehold….exe, with its .bin files beside it), or the installed game's folder."
+user = "stranglehold-native"
+need = ["Binaries/Retail-Stranglehold.exe", "StrangleholdGame/CookedPC/Startup_eng.xxx"]
+find = ["stranglehold"]
+installer = ["setup_stranglehold"]
+file_label = "Choose GOG's installer"
+file_types = "exe"
+folder_label = "Choose the installed game's folder"
+manifest = "tools/release/files.manifest"
+steps = [["translating it to C, on this computer (a few minutes)", "tools/recomp.py", "{game}", "{bundle}/builds/gog.py", "{build}/gen"],
+         ["making the controller's menus and settings from your copy", "tools/pad_data.py", "{game}", "{user}", "{build}/pad"]]
+same = [["FUNCS_SHA256", "{build}/gen/funcs.h"]]
+compile = ["{build}/gen/*.c"]
+cflags = ["-std=gnu11", "-O2", "-w", "-DCPU_FAST_MEM", "-fno-strict-aliasing", "-frounding-math", "-fno-omit-frame-pointer", "-fPIE",
+          "-I", "{bundle}/include", "-I", "{build}/gen"]
+copy = [["lib/*.so.*", "bin/lib"]]
+program = "bin/stranglehold"
+run = ["--window", "--user", "{user}", "--game", "{game}", "--logfile", "{user}/last-run.log"]
+
+[smoke]
+cmd = ["tools/release/smoke.sh"]
+env = { SMOKE_BIN = "{bin}", GAME = "{user}/game", PAD_DATA = "{user}/StrangleholdGame" }
+pass = ["SDL_VIDEODRIVER"]            # (the clean box gets only the variables named)
+log = "work/smoke/user/stranglehold_d3d9.log"
+expect = "Found device: "
+minutes = 20
+[relaunch]
+args = ["--hidden", "--frames", "60", "--seconds", "240", "--user", "{user}/relaunch"]
+env = { SDL_VIDEODRIVER = "offscreen" }
+minutes = 8
+
+[licences.game]
+copy = [{ from = "LICENSE", as = "LICENSE" }, { from = "third_party/antistatic/LICENSE", as = "AntiStatic-LICENSE.txt" }]
+claims = ["lib/libruntime.a", "lib/liblzo1x.so", "lib/LINK", "include/", "builds/", "tools/", "FUNCS_SHA256", "VERSION"]
+[licences.sdl3]
+claims = ["lib/libSDL3.so.0"]
+also = ["SDL3-LICENSE.txt"]
+[licences.dxvk]
+claims = ["lib/libdxvk_d3d9.so.0"]
+also = ["DXVK-LICENSE.txt", "dxbc-spirv-LICENSE.txt", "libdisplay-info-LICENSE.txt", "SPIRV-Headers-LICENSE.txt", "Vulkan-Headers-LICENSE.md", "libstdc++-copyright.txt"]

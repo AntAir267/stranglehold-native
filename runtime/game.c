@@ -268,13 +268,15 @@ static void fstr_replace(uint32_t fs, uint32_t from, uint32_t to)
 static int hook_localize_fn(CPU *c)
 {
     uint32_t out = R32(c->esp + 4), key = R32(c->esp + 12);
-    if (wstr_eq(key, "Anisotropic_Filtering")) {
-        /* the Video Options row this port adds (the game has no text for it): written into the
+    const char *text = wstr_eq(key, "Anisotropic_Filtering") ? "Anisotropic Filtering"
+                     : wstr_eq(key, "Field_of_View") ? "Field of View" : NULL;
+    if (text) {
+        /* the Video Options rows this port adds (the game has no text for them): written into the
            string the original made for the missing key ("?INT?...?", longer) */
-        static const char text[] = "Anisotropic Filtering";
+        uint32_t size = (uint32_t)strlen(text) + 1;
         F_006f85c0_orig(c);                 /* (returns to our caller's state: ret popped) */
         uint32_t d = R32(out), max = R32(out + 8);
-        if (!d || max < sizeof text) {
+        if (!d || max < size) {
             /* (a missing key comes back empty, no buffer [verified: aniso1, room for 0]): a new one
                from the engine's allocator, which frees the string later, GMalloc [0x1069410]
                ->vtable[+0x10] (pointer, size, alignment) as Localize itself calls it
@@ -284,17 +286,17 @@ static int hook_localize_fn(CPU *c)
                 return 1;
             uint32_t saved_ecx = c->ecx;
             c->ecx = gmalloc;
-            uint32_t p = guest_call(c, R32(R32(gmalloc) + 0x10), 3, d, (uint32_t)(2 * sizeof text), 8u);
+            uint32_t p = guest_call(c, R32(R32(gmalloc) + 0x10), 3, d, (uint32_t)(2 * size), 8u);
             c->ecx = saved_ecx;
             if (!p)
                 return 1;
             W32(out, p);
-            W32(out + 8, sizeof text);
+            W32(out + 8, size);
             d = p;
         }
-        for (uint32_t i = 0; i < sizeof text; i++)
+        for (uint32_t i = 0; i < size; i++)
             W16(d + 2 * i, (uint8_t)text[i]);
-        W32(out + 4, sizeof text);
+        W32(out + 4, size);
         return 1;
     }
     if (!disp_xbox || !input_controller_last())
@@ -404,12 +406,55 @@ static int aniso_is_on(void)
     return strcasecmp(option_str("anisotropic", "16"), "off") != 0;
 }
 
+/* Video Options' Field of View row (tools/screenset.py video-fov): value var 9997, choices list 9996
+   (hook var_list), option field_of_view: how many degrees wider than the game's own 50 the normal
+   camera sees across a 16:9 picture. */
+#define FOV_VAR  9997u
+#define FOV_LIST 9996u
+#define FOV_STEP 5
+#define FOV_CHOICES 9                       /* Default, +5 ... +40 */
+static double fov_degrees(void)
+{
+    double d = atof(option_str("field_of_view", "0"));
+    return d >= -20 && d <= 60 ? d : 0;     /* (also what isn't a number) */
+}
+
+static uint32_t fov_choice(void)            /* the choice nearest to the option */
+{
+    int i = (int)lround(fov_degrees() / FOV_STEP);
+    return (uint32_t)(i < 0 ? 0 : i >= FOV_CHOICES ? FOV_CHOICES - 1 : i);
+}
+
+static int hook_var_list_fn(CPU *c)
+{
+    if (R32(c->esp + 8) != FOV_LIST)
+        return 0;
+    static uint32_t texts;
+    if (!texts) {
+        uint32_t t = galloc(4 * FOV_CHOICES);
+        for (int i = 0; i < FOV_CHOICES; i++) {
+            char b[16];
+            snprintf(b, sizeof b, i ? "+%d" : "Default", i * FOV_STEP);
+            W32(t + 4 * (uint32_t)i, guest_wstr(b));
+        }
+        texts = t;
+    }
+    W32(R32(c->esp + 16), texts);
+    c->eax = FOV_CHOICES;
+    c->ret = R32(c->esp);
+    c->esp += 24;                           /* (ret 0x14) */
+    return 1;
+}
+
 static int hook_var_get_fn(CPU *c)
 {
     uint32_t id = R32(c->esp + 8);
-    if (id != ANISO_VAR)
+    if (id == FOV_VAR)
+        c->eax = fov_choice();
+    else if (id == ANISO_VAR)
+        c->eax = aniso_is_on() ? (uint32_t)aniso_on_value() : (uint32_t)!aniso_on_value();
+    else
         return 0;
-    c->eax = aniso_is_on() ? (uint32_t)aniso_on_value() : (uint32_t)!aniso_on_value();
     c->ret = R32(c->esp);
     c->esp += 16;                           /* (ret 0xc) */
     return 1;
@@ -422,6 +467,18 @@ static int hook_var_set_fn(CPU *c)
         LOG(LOG_ALWAYS, "menus: Decals var 9251 set to %u", value);
         return 0;
     }
+    if (id == FOV_VAR) {
+        if (value < FOV_CHOICES && value != fov_choice()) {
+            char b[16];
+            snprintf(b, sizeof b, "%d", (int)value * FOV_STEP);
+            option_set("field_of_view", b);
+            options_save();
+            LOG(LOG_ALWAYS, "menus: Field of View %s (option field_of_view = %s)", value ? "wider" : "Default", b);
+        }
+        c->ret = R32(c->esp);
+        c->esp += 20;                       /* (ret 0x10) */
+        return 1;
+    }
     if (id != ANISO_VAR)
         return 0;
     int on = (int)value == aniso_on_value();
@@ -433,6 +490,111 @@ static int hook_var_set_fn(CPU *c)
     }
     c->ret = R32(c->esp);
     c->esp += 20;                           /* (ret 0x10) */
+    return 1;
+}
+
+/* ------------------------------------------------------------------ field of view, wide screens
+   0x728be0 gives the player camera's field of view in degrees across a picture of the camera's shape
+   (+0x1b8); the view setup (0x8495b0) scales it by the screen's shape over the camera's and derives
+   the projection, culling and level of detail from it. In play the camera's shape follows the
+   screen's, so the game's 50 degrees always span the whole width and a wider screen loses height
+   [verified: SHOLD_FOV_LOG and shots, 1920x1080 and 2560x1080]. Here a screen wider than 16:9 keeps
+   the 16:9 picture's height and sees more at the sides, and option field_of_view widens the view;
+   both scale the tangent, so zooms keep their proportion. A camera with a fixed picture shape
+   (+0x1b0 bit 1: bars, cut-scenes) is left as it was framed. */
+#define FOV_NORMAL 50.0                    /* the walking camera's own angle [verified: SHOLD_FOV_LOG, first level] */
+static double fov_factor(void)
+{
+    double d = fov_degrees();
+    return d ? tan((FOV_NORMAL + d) * M_PI / 360) / tan(FOV_NORMAL * M_PI / 360) : 1;
+}
+
+static int hook_camera_fov_fn(CPU *c)
+{
+    uint32_t cam = c->ecx, bits = R32(cam + 0x1b8);
+    double k = fov_factor();
+    float shape;
+    memcpy(&shape, &bits, 4);
+    if (shape > 16.0f / 9 + 0.01f && shape < 10)
+        k *= shape / (16.0 / 9);
+    static int log = -1;
+    if (log < 0) log = port_getenv("FOV_LOG") != NULL;
+    if (k == 1 && !log)
+        return 0;
+    F_00728be0_orig(c);                     /* (returns to our caller's state: ret popped, ST0 = degrees) */
+    double fov = (double)ST(0);
+    int fixed = (R32(cam + 0x1b0) & 2) != 0;
+    if (log) {
+        static double last; static int last_fixed = -1;
+        if (fabs(fov - last) > 0.5 || fixed != last_fixed) {
+            float def = 0;
+            uint32_t a = R32(cam + 0x1ac);
+            memcpy(&def, &a, 4);
+            LOG(LOG_ALWAYS, "fov: %.2f (default %.2f, camera shape %.4f, flags %#x), tangent x%.3f", fov, def, shape, R32(cam + 0x1b0), fixed ? 1.0 : k);
+            last = fov; last_fixed = fixed;
+        }
+    }
+    if (k != 1 && !fixed && fov > 1 && fov < 170)
+        ST(0) = (f80)(float)(atan(tan(fov * M_PI / 360) * k) * 360 / M_PI);
+    return 1;
+}
+
+/* (tests) SHOLD_TEST_RES=2560x1080: the game's window and back buffer at a size its profile doesn't
+   have, 0x8f41b0 = FWindowsViewport's resize (width, height, full screen, x, y) */
+static int hook_viewport_resize_fn(CPU *c)
+{
+    const char *e = port_getenv("TEST_RES");
+    unsigned w, h;
+    if (e && sscanf(e, "%ux%u", &w, &h) == 2) {
+        LOG(LOG_ALWAYS, "test: viewport %ux%u instead of %ux%u", w, h, R32(c->esp + 4), R32(c->esp + 8));
+        W32(c->esp + 4, w); W32(c->esp + 8, h);
+        W32(c->esp + 12, 0);                /* (a window: full screen takes the nearest of the screen's modes) */
+    }
+    return 0;
+}
+
+static int wider_than_16_9(float w, float h)
+{
+    return h > 0 && w / h >= 1.7777778f + 0.01f;
+}
+
+static int hook_hud_scale_fn(CPU *c)
+{
+    uint32_t w = R32(c->ecx + 4), h = R32(c->ecx + 8);
+    float fw, fh;
+    memcpy(&fw, &w, 4); memcpy(&fh, &h, 4);
+    if (!wider_than_16_9(fw, fh))
+        return 0;
+    static int said;
+    if (!said) { said = 1; LOG(LOG_ALWAYS, "menus: %.0fx%.0f is wider than 16:9: the 16:9 layout", fw, fh); }
+    fw *= 1.0f / 1280; fh *= 1.0f / 720;
+    memcpy(&w, &fw, 4); memcpy(&h, &fh, 4);
+    W32(R32(c->esp + 4), w); W32(R32(c->esp + 8), h);
+    c->ret = R32(c->esp);
+    c->esp += 12;                           /* (ret 8) */
+    return 1;
+}
+
+/* 0x662380, for wider screens: its first call (it makes the engine info [0x1066700]), then the
+   widescreen flag with the answer it gives for 16:9 (0) */
+static int hook_viewport_shape_fn(CPU *c)
+{
+    static uint32_t size;
+    uint32_t self = c->ecx, ret = R32(c->esp), sz[2];
+    if (!size) size = galloc(8);
+    W32(size, 0); W32(size + 4, 0);
+    guest_call(c, 0x846400u, 1, size);      /* (thiscall, this = the viewport: width, height) */
+    c->ecx = self;
+    sz[0] = R32(size); sz[1] = R32(size + 4);
+    float fw, fh;
+    memcpy(&fw, &sz[0], 4); memcpy(&fh, &sz[1], 4);
+    if (!wider_than_16_9(fw, fh))
+        return 0;
+    guest_call(c, 0x659a20u, 0);
+    c->ecx = R32(0x1066700u);
+    guest_call(c, 0x659620u, 1, 0u);
+    c->ret = ret;
+    c->esp += 4;
     return 1;
 }
 
@@ -487,6 +649,59 @@ static int hook_try_throw_fn(CPU *c)
 
 static int hook_button_name_fn(CPU *c);
 
+/* THE MOUSE IN THE MENUS. Each tick the viewport (0x8f4a60) asks where the mouse is (GetCursorPos, then ScreenToClient:
+   0x8f4030) and sends it to the screen engine as MouseXYInput, which finds the menu item under it. AntiStatic v0.2.70's
+   GetCursorPos doesn't follow the real mouse [verified: its source; in a run, no item reacted]. So a mouse event leaves
+   its place in the game's picture here, and mouse_tick puts the cursor on that place of the game's window, whose client
+   area isn't at the screen's corner [verified: it was at 42, -8]. Both go with the toolkit's next release, which does it
+   itself. The picture keeps its shape in the host window (d3d9.c, present_dest: the same rectangle), so the bars are
+   taken off first. */
+void host_window_pixels(int *w, int *h);
+void host_game_size(int *w, int *h);
+static int mouse_moved, mouse_x, mouse_y;
+int port_window_to_game(float x, float y, float *gx, float *gy)
+{
+    int ww = 0, wh = 0, w = 0, h = 0;
+    host_window_pixels(&ww, &wh);
+    host_game_size(&w, &h);
+    if (ww <= 0 || wh <= 0 || w <= 0 || h <= 0)
+        return 0;
+    double wa = (double)ww / wh, ba = (double)w / h, pw = ww, ph = wh;
+    if (fabs(wa - ba) >= 0.01 * ba) {
+        if (wa > ba) pw = wh * ba;
+        else ph = ww / ba;
+    }
+    double px = (x - (ww - pw) / 2) * w / pw, py = (y - (wh - ph) / 2) * h / ph;
+    px = px < 0 ? 0 : px > w - 1 ? w - 1 : px;
+    py = py < 0 ? 0 : py > h - 1 ? h - 1 : py;
+    mouse_x = (int)px;
+    mouse_y = (int)py;
+    mouse_moved = 1;
+    *gx = (float)px;
+    *gy = (float)py;
+    return 1;
+}
+
+/* before each engine tick: the cursor to where the mouse went (the program's own imports) */
+static void mouse_tick(CPU *c)
+{
+    static uint32_t point;
+    if (!mouse_moved)
+        return;
+    mouse_moved = 0;
+    uint32_t hwnd = guest_call(c, R32(0xd19720u), 0);               /* GetFocus */
+    if (!hwnd)
+        hwnd = guest_call(c, R32(0xd19724u), 0);                    /* GetForegroundWindow */
+    if (!hwnd)
+        return;
+    if (!point)
+        point = galloc(8);
+    W32(point, (uint32_t)mouse_x);
+    W32(point + 4, (uint32_t)mouse_y);
+    guest_call(c, R32(0xd19758u), 2, hwnd, point);                  /* ClientToScreen */
+    guest_call(c, R32(0xd19740u), 2, R32(point), R32(point + 4));   /* SetCursorPos */
+}
+
 /* SKIP INTRO (options.txt skip_intro = on; for tests): the start-up logo and legal movies and the
    opening cinematic aren't found, so the game moves on to the title (~60 s sooner) [verified:
    run58, skipped (skip_intro) in the log, the title shown] */
@@ -512,6 +727,9 @@ const char *port_option_help(const char *key)
     if (!strcasecmp(key, "controller_layout"))
         return "controller_layout: 1 (the default), 2, 3 or 4 - the Xbox 360 version's controller "
                "configurations (also picked in Settings > Control Config with a controller)";
+    if (!strcasecmp(key, "field_of_view"))
+        return "field_of_view: degrees added to the game's own view (0, the default; -20 to 60); aiming "
+               "zooms in proportion, cut-scenes keep their framing (also in Settings > Video Options)";
     if (!strcasecmp(key, "skip_intro"))
         return "skip_intro: on skips the logo and legal movies and the opening cinematic (for tests)";
     return NULL;
@@ -530,6 +748,11 @@ void game_init(void)
     hook_try_throw = hook_try_throw_fn;
     hook_io_put = hook_io_put_fn;
     hook_var_set = hook_var_set_fn;
+    hook_var_list = hook_var_list_fn;
+    hook_viewport_resize = hook_viewport_resize_fn;
+    hook_camera_fov = hook_camera_fov_fn;
+    hook_hud_scale = hook_hud_scale_fn;
+    hook_viewport_shape = hook_viewport_shape_fn;
     hook_widescreen_flag = hook_widescreen_flag_fn;
     hook_localize = hook_localize_fn;
     hook_load_profile_config = hook_load_profile_config_fn;
@@ -933,6 +1156,7 @@ API_CDECL(WXMSW262U, _wxEntry__YAHPAUHINSTANCE____0PADH_Z)
                 usleep(10000);
                 frame_presented_idle();     /* (the --seconds limit still ends the run) */
             } else {
+                mouse_tick(c);
                 pad_tick(c);
                 prompts_tick(c);
                 images_tick();
