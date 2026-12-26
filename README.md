@@ -8,8 +8,12 @@ through DXVK.
 
 > **Generally untested.** So far only the menus and the first level have been played, with a
 > controller, on one computer (a laptop with AMD graphics). Nothing past that has been
-> played. Expect crashes and missing pieces, and please report what you find in Issues. There
-> are no downloads: you build it yourself from your own copy of the game.
+> played. Expect crashes and missing pieces, and please report what you find in Issues.
+
+**Download:** an alpha for Linux is on the
+[Releases page](https://github.com/AntAir267/stranglehold-native/releases), one AppImage that sets
+the game up from your own GOG copy. Its notes say what it needs and what hasn't been tried.
+You can also build it yourself, as below.
 
 **Bring your own game.** This repository holds only the translator, the runtime and tools,
 never any of the game's code or data. You need the **GOG release** of Stranglehold (version

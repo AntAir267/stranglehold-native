@@ -11,6 +11,6 @@
   "toolchain": "AntiStatic",
   "approach": "Static recompilation of the Unreal Engine 3 program and its DLLs to C with the AntiStatic toolkit; its Windows stand-in on SDL3; Direct3D 9 to Vulkan through DXVK.",
   "maintainers": [{ "name": "AntAir267", "link": "https://github.com/AntAir267" }],
-  "notes": "Generally untested: only the menus and the first level have been played, with a controller, on one computer. No downloads; build it from your own GOG copy. Adds the Xbox 360 version's controls (layouts, Control Config screen, button pictures and prompts, rumble), every screen resolution, and bars instead of stretching.",
+  "notes": "Generally untested: only the menus and the first level have been played, with a controller, on one computer. An alpha download for Linux (0.1.0-alpha) sets it up from your own GOG copy, or build it yourself. Adds the Xbox 360 version's controls (layouts, Control Config screen, button pictures and prompts, rumble), every screen resolution, and bars instead of stretching.",
   "help": ["Playing further than the first level", "Testing on other graphics cards"]
 }

@@ -754,3 +754,7 @@ export entry changed (as tools/upkpatch.py does).
     whose positions were logged and exact. "It opens on a click" alone missed the offset: compare points beside the items too.
     Full suite on this version clean on NVIDIA (validation: nothing reported) and AMD.
     Not checked: true full screen with a window manager, HiDPI scaling.
+- 2026-12-25: 0.1.0-alpha PUBLISHED, a pre-release on the public repository's Releases page, tag v0.1.0-alpha (the source
+  is 3c53815; the AppImage was built from 17505f2, which differs only in the notes and one test line). SHA-256 d4af1411...278ea8,
+  the same when downloaded back. Before that, that file was used as a player would (tests/setup_window.py) with mouse and
+  keyboard and with a controller, both on NVIDIA cards.
